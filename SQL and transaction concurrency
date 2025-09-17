@@ -1,0 +1,213 @@
+-- Create Departments Table
+CREATE TABLE Departments (
+    dept_id INT PRIMARY KEY,
+    dept_name VARCHAR(50) UNIQUE NOT NULL
+);
+
+-- Create Courses Table
+CREATE TABLE Courses (
+    course_id INT PRIMARY KEY,
+    course_name VARCHAR(100) NOT NULL,
+    dept_id INT NOT NULL,
+    FOREIGN KEY (dept_id) REFERENCES Departments(dept_id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+);
+
+
+-- Insert Sample Departments
+INSERT INTO Departments (dept_id, dept_name)
+VALUES
+(1, 'Computer Science'),
+(2, 'Electrical'),
+(3, 'Mechanical'),
+(4, 'Civil'),
+(5, 'Electronics');
+
+-- Insert Sample Courses (linked to dept_id)
+INSERT INTO Courses (course_id, course_name, dept_id)
+VALUES
+(101, 'DBMS', 1),
+(102, 'Operating Systems', 1),
+(103, 'Power Systems', 2),
+(104, 'Digital Circuits', 2),
+(105, 'Thermodynamics', 3),
+(106, 'Fluid Mechanics', 3),
+(107, 'Structural Engineering', 4),
+(108, 'Surveying', 4),
+(109, 'Embedded Systems', 5),
+(110, 'VLSI Design', 5);
+
+
+SELECT dept_name
+FROM Departments
+WHERE dept_id IN (
+    SELECT dept_id
+    FROM Courses
+    GROUP BY dept_id
+    HAVING COUNT(course_id) > 2
+);
+
+
+GRANT SELECT ON Courses TO viewer_user;
+
+
+
+
+
+
+CREATE TABLE StudentEnrollments (
+    enrollment_id INT PRIMARY KEY,
+    student_name VARCHAR(100) NOT NULL,
+    course_id VARCHAR(10) NOT NULL,
+    enrollment_date DATE NOT NULL,
+    CONSTRAINT unique_enrollment UNIQUE (student_name, course_id)
+);
+-- User A's transaction
+START TRANSACTION;
+
+INSERT INTO StudentEnrollments (enrollment_id, student_name, course_id, enrollment_date)
+VALUES (4, 'Ashish', 'CSE101', '2024-07-01');
+
+COMMIT;
+
+
+
+-- User A
+START TRANSACTION;
+
+SELECT *
+FROM StudentEnrollments
+WHERE student_name = 'Ashish' AND course_id = 'CSE101'
+FOR UPDATE;
+-- User B (while User A has not committed yet)
+START TRANSACTION;
+
+UPDATE StudentEnrollments
+SET enrollment_date = '2024-08-01'
+WHERE student_name = 'Ashish' AND course_id = 'CSE101';
+
+
+
+START TRANSACTION;
+SELECT * FROM StudentEnrollments
+WHERE student_name='Ashish' AND course_id='CSE101'
+FOR UPDATE;
+UPDATE StudentEnrollments
+SET enrollment_date='2024-09-01'
+WHERE student_name='Ashish' AND course_id='CSE101';
+COMMIT;
+START TRANSACTION;
+SELECT * FROM StudentEnrollments
+WHERE student_name='Ashish' AND course_id='CSE101'
+FOR UPDATE;
+UPDATE StudentEnrollments
+SET enrollment_date='2024-08-01'
+WHERE student_name='Ashish' AND course_id='CSE101';
+COMMIT;
+
+
+
+
+
+
+
+CREATE TABLE StudentEnrollments (
+    student_id INT PRIMARY KEY,
+    student_name VARCHAR(100),
+    course_id VARCHAR(10),
+    enrollment_date DATE
+);
+
+INSERT INTO StudentEnrollments VALUES
+(1, 'Ashish', 'CSE101', '2024-06-01'),
+(2, 'Smaran', 'CSE102', '2024-06-01'),
+(3, 'Vaibhav', 'CSE103', '2024-06-01');
+START TRANSACTION;
+
+-- Step 1: Lock row with student_id=1
+UPDATE StudentEnrollments
+SET enrollment_date = '2024-08-01'
+WHERE student_id = 1;
+
+-- Wait for User B to lock student_id=2 (reverse order)
+-- Then try to lock student_id=2 (this will wait and cause deadlock)
+UPDATE StudentEnrollments
+SET enrollment_date = '2024-08-01'
+WHERE student_id = 2;
+START TRANSACTION;
+
+-- Step 1: Lock row with student_id=2
+UPDATE StudentEnrollments
+SET enrollment_date = '2024-07-10'
+WHERE student_id = 2;
+
+-- Wait for User A to lock student_id=1 (reverse order)
+-- Then try to lock student_id=1 (this will cause deadlock)
+UPDATE StudentEnrollments
+SET enrollment_date = '2024-07-10'
+WHERE student_id = 1;
+
+
+
+SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+START TRANSACTION;
+
+-- Take a consistent snapshot
+SELECT enrollment_date
+FROM StudentEnrollments
+WHERE student_id = 1;
+-- User A sees: 2024-06-01
+START TRANSACTION;
+
+UPDATE StudentEnrollments
+SET enrollment_date = '2024-07-10'
+WHERE student_id = 1;
+
+COMMIT;
+-- User A continues to see the old snapshot value
+SELECT enrollment_date
+FROM StudentEnrollments
+WHERE student_id = 1;
+-- Still shows 2024-06-01 (consistent snapshot)
+
+COMMIT;
+
+-- After commit, a new SELECT will show the updated value 2024-07-10
+
+
+
+
+-- User A
+START TRANSACTION;
+SELECT * FROM StudentEnrollments
+WHERE student_id = 1 FOR UPDATE; -- Locks the row
+
+-- User B
+START TRANSACTION;
+UPDATE StudentEnrollments
+SET enrollment_date = '2024-07-10'
+WHERE student_id = 1;
+-- This query will WAIT until User A commits
+-- User A
+SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+START TRANSACTION;
+SELECT * FROM StudentEnrollments WHERE student_id = 1;
+-- No lock taken, just a snapshot read
+
+-- User B
+START TRANSACTION;
+UPDATE StudentEnrollments
+SET enrollment_date = '2024-07-10'
+WHERE student_id = 1;
+COMMIT;
+-- Succeeds immediately, no waiting
+
+
+
+
+
+
+
+
+
